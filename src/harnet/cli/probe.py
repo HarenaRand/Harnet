@@ -6,7 +6,9 @@ import threading
 import time
 from dataclasses import asdict
 
+from harnet.core.accounting import PacketAccounting
 from harnet.core.collector import Collector
+from harnet.platform.linux.interfaces import InterfaceTracker
 from harnet.platform.linux.pcap import CaptureConfig, PcapSource
 
 
@@ -17,10 +19,13 @@ def run_probe(interface: str, duration: float, snaplen: int, queue_size: int) ->
         previous[signum] = signal.signal(signum, lambda *_: stop.set())
     consumed = truncated = 0
     try:
+        tracker = InterfaceTracker(interface)
+        accounting = PacketAccounting(interface)
         source = PcapSource.live(CaptureConfig(interface, snaplen=snaplen))
         with Collector(source, queue_size=queue_size) as collector:
             deadline = time.monotonic() + duration
             while not stop.is_set():
+                tracker.refresh()
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     break
@@ -28,6 +33,7 @@ def run_probe(interface: str, duration: float, snaplen: int, queue_size: int) ->
                 if frame is not None:
                     consumed += 1
                     truncated += int(frame.truncated)
+                    accounting.consume(frame, tracker.state_at(frame.observed_at.monotonic_ns))
         print(
             json.dumps(
                 {
@@ -36,6 +42,8 @@ def run_probe(interface: str, duration: float, snaplen: int, queue_size: int) ->
                     "snaplen": snaplen,
                     "consumed_frames": consumed,
                     "truncated_frames": truncated,
+                    "ip_accounting": accounting.snapshot(),
+                    "interface_snapshot_failures": tracker.failures,
                     **asdict(collector.stats()),
                 }
             )
