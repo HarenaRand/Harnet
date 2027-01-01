@@ -9,7 +9,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="harnet",
         description="Harnet — Linux-first network monitoring backend.",
-        epilog="Packet decoding and per-application traffic reporting are not implemented yet.",
+        epilog="Per-application traffic reporting is not implemented yet.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {version('harnet')}")
     commands = parser.add_subparsers(dest="command")
