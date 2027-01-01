@@ -1,1 +1,1 @@
-"""Emplacement des futurs adaptateurs Linux libpcap et psutil."""
+"""Linux libpcap capture adapter; process resolution will follow."""
